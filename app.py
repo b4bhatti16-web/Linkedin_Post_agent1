@@ -1,7 +1,6 @@
 import os
 from datetime import datetime, timezone
 import streamlit as st
-from dotenv import load_dotenv
 
 from groq_agent import (
     DEFAULT_GROQ_MODEL,
@@ -12,7 +11,19 @@ from groq_agent import (
 )
 from linkedin_client import LinkedInClient
 
-load_dotenv()
+
+def get_config_value(key: str, default: str = "") -> str:
+    """Reads a config value from environment variables first, then st.secrets."""
+    env_val = os.getenv(key)
+    if env_val:
+        return env_val.strip()
+    try:
+        if key in st.secrets and st.secrets[key] is not None:
+            return str(st.secrets[key]).strip()
+    except Exception:
+        pass
+    return default
+
 
 st.set_page_config(
     page_title="LinkedIn Post Agent",
@@ -23,7 +34,7 @@ st.set_page_config(
 # Initialize session state
 st.session_state.setdefault("draft_post", "")
 st.session_state.setdefault("publish_history", [])
-st.session_state.setdefault("member_urn", os.getenv("LINKEDIN_PERSON_URN", ""))
+st.session_state.setdefault("member_urn", get_config_value("LINKEDIN_PERSON_URN", ""))
 
 st.title("💼 LinkedIn Post Agent")
 st.caption("Generate, refine, and publish LinkedIn posts with Groq and the LinkedIn REST API.")
@@ -32,7 +43,7 @@ st.caption("Generate, refine, and publish LinkedIn posts with Groq and the Linke
 with st.sidebar:
     st.header("Configuration")
 
-    default_groq_key = os.getenv("GROQ_API_KEY") or st.secrets.get("GROQ_API_KEY", "")
+    default_groq_key = get_config_value("GROQ_API_KEY", "")
     groq_api_key = st.text_input(
         "Groq API Key",
         value=default_groq_key,
@@ -48,9 +59,7 @@ with st.sidebar:
     st.divider()
     st.subheader("LinkedIn REST API")
 
-    default_li_token = os.getenv("LINKEDIN_ACCESS_TOKEN") or st.secrets.get(
-        "LINKEDIN_ACCESS_TOKEN", ""
-    )
+    default_li_token = get_config_value("LINKEDIN_ACCESS_TOKEN", "")
     linkedin_token = st.text_input(
         "LinkedIn Access Token",
         value=default_li_token,
